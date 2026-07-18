@@ -1,0 +1,31 @@
+{
+  "name": "browserbase-slack-fundraising-bot",
+  "version": "1.0.0",
+  "description": "Slack slash command backed by Browserbase Agents for company fundraising research",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pkiv/fundraising-bot.git"
+  },
+  "homepage": "https://github.com/pkiv/fundraising-bot#readme",
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "start": "tsx index.ts",
+    "dev": "tsx watch index.ts",
+    "setup:agent": "tsx scripts/create-agent.ts",
+    "setup:agent:new": "tsx scripts/create-agent.ts --new",
+    "research": "tsx scripts/research.ts",
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@browserbasehq/sdk": "^2.9.0",
+    "@slack/bolt": "^4.7.3",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.0"
+  }
+}
