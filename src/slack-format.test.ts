@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseFundingResult, type FundingResearch } from "./fundraising-agent.js";
+import { buildFundingTask, parseFundingResult, type FundingResearch } from "./fundraising-agent.js";
 import { formatFundingResearch, splitSlackMessage } from "./slack-format.js";
 
 const fixture: FundingResearch = {
@@ -50,4 +50,11 @@ test("splits oversized Slack messages without dropping content", () => {
 
 test("parses the Browserbase Agents output wrapper", () => {
   assert.equal(parseFundingResult({ output: fixture.result }).company, "Example & Co");
+});
+
+test("puts the exact company directly in the Agent task", () => {
+  const task = buildFundingTask('Acme "Research"');
+  assert.match(task, /Acme \\"Research\\"/);
+  assert.doesNotMatch(task, /%company%/);
+  assert.throws(() => buildFundingTask("   "), /company name or domain is required/);
 });

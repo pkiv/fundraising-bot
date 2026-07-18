@@ -190,6 +190,13 @@ export function parseFundingResult(value: unknown): FundingResearchResult {
   return candidate as FundingResearchResult;
 }
 
+export function buildFundingTask(company: string): string {
+  const query = company.trim();
+  if (!query) throw new Error("A company name or domain is required.");
+
+  return `Research the complete publicly disclosed fundraising history for the exact company input ${JSON.stringify(query)} and identify every named investor.`;
+}
+
 export async function runFundingResearch(
   company: string,
   options: { pollIntervalMs?: number; timeoutMs?: number } = {},
@@ -208,13 +215,7 @@ export async function runFundingResearch(
   const bb = new Browserbase({ apiKey });
   const created = await bb.agents.runs.create({
     agentId,
-    task: "Research the complete publicly disclosed fundraising history for %company% and identify every named investor.",
-    variables: {
-      company: {
-        value: query,
-        description: "Company name, legal name, or official domain supplied by the Slack user",
-      },
-    },
+    task: buildFundingTask(query),
     browserSettings: { proxies: true, verified: true },
   });
 
