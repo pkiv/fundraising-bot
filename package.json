@@ -7,6 +7,9 @@
     "url": "https://github.com/pkiv/fundraising-bot.git"
   },
   "homepage": "https://github.com/pkiv/fundraising-bot#readme",
+  "workspaces": [
+    "browserbase"
+  ],
   "type": "module",
   "main": "index.ts",
   "scripts": {
@@ -15,6 +18,8 @@
     "setup:agent": "tsx scripts/create-agent.ts",
     "setup:agent:new": "tsx scripts/create-agent.ts --new",
     "research": "tsx scripts/research.ts",
+    "deploy:function": "cd browserbase && browse functions publish index.ts",
+    "check:slack": "slack check",
     "test": "tsx --test src/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -13,6 +13,7 @@ function formatMoney(amount: number | null, currency: string): string {
       style: "currency",
       currency: currency || "USD",
       notation: "compact",
+      minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     }).format(amount);
   } catch {

@@ -1,12 +1,8 @@
 # Browserbase Slack Fundraising Bot
 
-A TypeScript Slack slash command backed by the Browserbase Agents product. Run:
+A private Slack fundraising-research workflow powered by Browserbase Agents and Browserbase Functions.
 
-```text
-/funding Browserbase
-```
-
-The bot immediately acknowledges the command, starts an asynchronous Browserbase Agent run, and posts a private DM thread containing:
+Use the **Research company funding** Slack shortcut, enter a company name or domain, and the app creates a private DM thread containing:
 
 - total publicly disclosed funding
 - every verified funding round
@@ -14,7 +10,26 @@ The bot immediately acknowledges the command, starts an asynchronous Browserbase
 - direct sources and uncertainty notes
 - links to the Browserbase Agent run and browser replay
 
-The Agent checks Crunchbase when its public pages are accessible and cross-checks it with primary sources. It does not log in, bypass paywalls, or guess missing funding data. Every run enables Browserbase proxies and Verified Browsers; Verified Browsers require an eligible Browserbase Scale plan.
+Every Agent run enables Browserbase proxies and Verified Browsers. The Agent checks public Crunchbase pages when accessible and cross-checks them against primary sources. It never logs in, bypasses paywalls, or invents missing data.
+
+## Hosted architecture
+
+```text
+Slack shortcut + form
+        |
+        v
+Slack-hosted Deno function -- fire-and-return --> Browserbase Function
+        |                                              |
+        | opens private DM thread                      | runs the Verified Agent
+        |                                              v
+        +<-------------- Slack webhook trigger --------+
+                               |
+                               v
+                    Slack-hosted delivery function
+                    posts every result chunk in-thread
+```
+
+There is no persistent local server. Slack hosts the interaction layer and secrets; Browserbase Functions hosts the asynchronous worker. The legacy Bolt entrypoint remains available for local `/funding` Socket Mode development, but it is not required by the hosted workflow.
 
 ## 1. Install and configure Browserbase
 
@@ -23,71 +38,76 @@ npm install
 cp .env.example .env
 ```
 
-Add `BROWSERBASE_API_KEY` and `BROWSERBASE_PROJECT_ID` from [Browserbase settings](https://www.browserbase.com/settings). The project ID is optional when the API key maps to the intended project.
-
-Create or update the reusable fundraising Agent:
+Add `BROWSERBASE_API_KEY` and `BROWSERBASE_PROJECT_ID` from [Browserbase settings](https://www.browserbase.com/settings), then create or update the reusable Agent:
 
 ```bash
 npm run setup:agent
 ```
 
-This writes `.browserbase-agent.json`, which is ignored by Git. You may instead deploy its printed ID as `BROWSERBASE_AGENT_ID`.
-
-When changing to a different Browserbase API key or account, create a new Agent instead of trying to update the previous account's Agent:
+When switching Browserbase accounts, create a new Agent:
 
 ```bash
 npm run setup:agent:new
 ```
 
-Test the Agent without Slack:
+## 2. Publish the Browserbase Function
 
 ```bash
-npm run research -- "Browserbase"
+set -a
+source .env
+set +a
+npm run deploy:function
 ```
 
-## 2. Create the Slack app
+Save the printed Function ID as `FUNDRAISING_FUNCTION_ID`.
 
-1. Create an app at [api.slack.com/apps](https://api.slack.com/apps).
-2. Under **OAuth & Permissions**, add bot scopes `chat:write` and `im:write`, then install the app to the workspace. The DM scope lets the command acknowledge privately in the source channel, open a private conversation with the requester, and put the complete result in a DM thread.
-3. Under **Slash Commands**, create `/funding`.
-4. For the simplest local setup, enable **Socket Mode**, create an app-level token with `connections:write`, and add these values to `.env`:
+## 3. Deploy the Slack workflow app
 
-```dotenv
-SLACK_BOT_TOKEN=xoxb-...
-SLACK_SIGNING_SECRET=...
-SLACK_APP_TOKEN=xapp-...
+Authenticate the Slack CLI and deploy:
+
+```bash
+slack login
+slack deploy
 ```
 
-With Socket Mode, Slack does not need a public Request URL. For an HTTP deployment, omit `SLACK_APP_TOKEN` and set the slash command Request URL to `https://your-host.example/slack/events`.
+Create the two deployed triggers:
 
-## 3. Run
+```bash
+slack trigger create --trigger-def slack/triggers/research_shortcut.ts
+slack trigger create --trigger-def slack/triggers/research_callback_webhook.ts
+```
+
+Save the callback trigger URL as `FUNDRAISING_CALLBACK_URL`, then configure the Slack-hosted environment:
+
+```bash
+slack env add BROWSERBASE_API_KEY "$BROWSERBASE_API_KEY"
+slack env add BROWSERBASE_AGENT_ID "$BROWSERBASE_AGENT_ID"
+slack env add FUNDRAISING_FUNCTION_ID "$FUNDRAISING_FUNCTION_ID"
+slack env add FUNDRAISING_CALLBACK_URL "$FUNDRAISING_CALLBACK_URL"
+```
+
+Run **Research company funding** from Slack’s shortcuts menu and enter a company.
+
+## Verification
+
+```bash
+npm run typecheck
+npm test
+deno fmt --check manifest.ts slack
+deno check manifest.ts slack/functions/*.ts slack/workflows/*.ts slack/triggers/*.ts
+cd browserbase && browse functions publish index.ts --dry-run
+```
+
+## Local legacy mode
+
+The existing Bolt app can still be run with the Slack bot, signing-secret, and Socket Mode tokens in `.env`:
 
 ```bash
 npm start
 ```
 
-Then invoke:
+It supports `/funding <company>` and returns the same private threaded result, but stops when the local process stops.
 
-```text
-/funding <company name or domain>
-```
+## Security note
 
-The source channel receives only a requester-visible acknowledgment. Results are posted in a private DM thread with the requester. Long results are split into multiple threaded Slack messages without truncation.
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `npm start` | Start the Slack bot |
-| `npm run dev` | Start with TypeScript watch mode |
-| `npm run setup:agent` | Create/update the reusable Browserbase Agent |
-| `npm run setup:agent:new` | Create a new Agent after changing Browserbase accounts |
-| `npm run research -- "Company"` | Run research directly from the terminal |
-| `npm test` | Run local tests |
-| `npm run typecheck` | Type-check the project |
-
-## How it works
-
-Browserbase Agent runs are asynchronous. The Slack handler calls `ack()` first to stay within Slack's three-second acknowledgement window. It then creates an Agent run, polls it through `PENDING` and `RUNNING` until a terminal state, and renders the structured result into Slack.
-
-The Agent returns every verified round and investor it finds. It cites direct URLs and explicitly marks undisclosed or conflicting data rather than silently filling gaps.
+Browserbase Functions does not currently provide deployed secret storage. The Slack-hosted function therefore forwards the Browserbase key and Agent ID as invocation parameters, matching the existing Forkable deployment pattern. Use a dedicated Browserbase key for this app and rotate it if invocation access is exposed.

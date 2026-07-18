@@ -1,0 +1,11 @@
+{
+  "name": "fundraising-research-function",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@browserbasehq/sdk-functions": "^1.0.1"
+  }
+}

@@ -199,15 +199,20 @@ export function buildFundingTask(company: string): string {
 
 export async function runFundingResearch(
   company: string,
-  options: { pollIntervalMs?: number; timeoutMs?: number } = {},
+  options: {
+    pollIntervalMs?: number;
+    timeoutMs?: number;
+    apiKey?: string;
+    agentId?: string;
+  } = {},
 ): Promise<FundingResearch> {
   const query = company.trim();
   if (!query) throw new Error("A company name or domain is required.");
 
-  const apiKey = process.env.BROWSERBASE_API_KEY?.trim();
+  const apiKey = options.apiKey?.trim() || process.env.BROWSERBASE_API_KEY?.trim();
   if (!apiKey) throw new Error("BROWSERBASE_API_KEY is not configured.");
 
-  const agentId = await readConfiguredAgentId();
+  const agentId = options.agentId?.trim() || (await readConfiguredAgentId());
   if (!agentId) {
     throw new Error("No fundraising Agent is configured. Run `npm run setup:agent` first.");
   }
